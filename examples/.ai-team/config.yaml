@@ -1,0 +1,5 @@
+agents:
+  sam:
+    prompt:
+      mode: extend
+      path: .ai-team/agents/sam.md

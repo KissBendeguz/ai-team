@@ -1,0 +1,51 @@
+name: AI Team - Sam
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'dry-run = preview, intro = first issue, work = QA session'
+        type: choice
+        options: [dry-run, intro, work]
+        default: dry-run
+      pr_number:
+        description: 'Optional PR number for a targeted review (work or dry-run)'
+        type: string
+        required: false
+  pull_request_target:
+    types: [opened, reopened, ready_for_review]
+  schedule:
+    - cron: '17 9 * * *' # UTC; once daily, after Pacific midnight
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sam-ai-team-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  sam:
+    # Same-repository, non-draft PRs only; fork automation is deliberately disabled.
+    if: >-
+      ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+          && vars.SAM_ENABLED != 'false'
+          && (github.event_name != 'pull_request_target'
+              || (github.event.pull_request.draft == false
+                  && github.event.pull_request.head.repo.full_name == github.repository
+                  && github.event.pull_request.base.ref == github.event.repository.default_branch)) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Run Sam
+        # Replace USERNAME and pin to the verified release commit SHA before use.
+        uses: USERNAME/ai-team@v1.0.0
+        with:
+          gemini-api-key: ${{ secrets.GEMINI_API_KEY || secrets.GOOGLE_API_KEY }}
+          sam-client-id: ${{ secrets.SAM_CLIENT_ID }}
+          sam-private-key: ${{ secrets.SAM_PRIVATE_KEY }}
+          light-model: ${{ vars.GEMINI_LIGHT_MODEL || 'gemini-3.5-flash-lite' }}
+          deep-model: ${{ vars.GEMINI_DEEP_MODEL || vars.GEMINI_MODEL || 'gemini-4-hydrogen' }}
+          mode: ${{ github.event.inputs.mode || 'work' }}
+          pr-number: ${{ github.event.pull_request.number || github.event.inputs.pr_number || '' }}
+          enabled: ${{ vars.SAM_ENABLED || 'true' }}
